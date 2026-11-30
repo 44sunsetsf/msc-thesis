@@ -1,36 +1,20 @@
-# 硕士论文工作进度（Chalmers MPCSC，Volvo Cars 82429）
+# Master's thesis: Volvo Cars topic 82429 (Chalmers MPCSC)
 
-**这个仓库必须保持私有：`papers/` 里有出版社的论文 PDF，只供自己读。**
+Yunfan Zhang, MSc Computer Systems and Networks (MPCSC), Chalmers University of Technology.
 
-新开对话或换别的 AI 接手时，先读 `交接_思路历程.md`。
+**Working title:** Bounding SecOC Authentication Outages in In-Vehicle CAN Networks and Enforcing Them in Dependable ARXML Integration Checks
 
-仓库存的是：proposal 各版本、邮件草稿、阅读笔记、进度记录，以后加上代码、实验数据（公开数据集和自己板子上测的）和论文正文。
+The thesis comes from Volvo Cars topic 82429, *Improving AI-generated Defect Reports for AUTOSAR ARXML Validation in CI/CD Pipelines*.
 
-**不放进来的东西：**
-- 签过字的协议；
-- 任何 Volvo 内部数据。
+## Contents
 
-## 目录
-| 路径 | 内容 |
+| Path | What it is |
 |---|---|
-| `MPCSC_thesis_proposal_Yunfan_Zhang.*` | 当前 proposal（v5） |
-| `v1_sent/` | 发给 Risat 的第一版 |
-| `v2_unsent/`–`v4_unsent/` | 没发出的中间版本 |
-| `email_v5_risat.md` | 第五版邮件草稿 |
-| `email_v6_risat_草稿.md` | 第六版邮件草稿（新方向，未发） |
-| `v5说明_明早看.md` | 第五版的说明 |
-| `原始资料/` | 公司原始岗位页面（JD，`jd_4895.html` 和整理后的 `jd_4895_原文.md`）、和 Risat/Örjan 的邮件记录 |
-| `交接_思路历程.md` | **交接文档**：思路历程、用户规矩、否掉的方向、当前方向、读过的论文、待办 |
-| `papers/` | 读过的论文 PDF（18 篇）和 `相关工作阅读笔记_1130.md` |
-| `进度.md` | 进度记录（新的写在最上面） |
+| `v10_risat/` | Current proposal for the programme (PDF, DOCX, HTML) and the cover email draft |
+| `v9_draft/` | Chinese drafts: the programme version and the company version |
+| `v7_draft/`, `v1_sent/`–`v4_unsent/`, `MPCSC_thesis_proposal_Yunfan_Zhang.*` | Earlier proposal versions |
+| `email_v*_risat*.md`, `v5说明_明早看.md` | Earlier email drafts and notes |
+| `原始资料/jd_4895*` | The public Volvo Cars topic ad (Chalmers thesis portal, ad 4895) |
+| `原始资料/opendbc_toyota_secoc/` | Public SecOC message definitions from opendbc (MIT licence, source in `SOURCE.txt`) |
 
-## 当前状态（2026-11-30）
-- **等 Risat 批题。** 他对第一版的意见是系统层面的工作不够，要明确威胁模型、安全性质、安全机制，以及基于哪些近期研究。
-- **新方向：** AUTOSAR SecOC 在 CAN FD 上的系统层面研究。
-  - 用 4 块 STM32 板子实现并测量 SecOC；
-  - 把 ECU 算 MAC 的时间加进响应时间分析；
-  - 比较不同接收方分组下内部攻击者能冒充多少报文。
-- **下一步：**
-  1. 跟 Hamed 确认方向；
-  2. 按新方向重写 proposal；
-  3. 发邮件给 Risat。
+Not in this repository: publishers' PDFs, private correspondence, signed agreements, and any Volvo internal data.
