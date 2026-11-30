@@ -50,25 +50,25 @@
 
 <h2>4. Research questions</h2>
 <p class="rq"><b>RQ1 (analysis).</b> What is the worst-case authentication outage of a secured message after a bounded disruption of the receiver, with or without loss of freshness state, as a function of the disruption, the SecOC configuration, the synchronisation scheme and the bus timing?</p>
-<p class="rq"><b>RQ2 (validation).</b> Do outages observed under fault injection, in a frame-level simulator and on a small CAN FD testbed, stay within the bound, and how pessimistic is it?</p>
+<p class="rq"><b>RQ2 (validation).</b> Do outages observed under fault injection in a frame-level simulation of the network stay within the bound, and how pessimistic is it?</p>
 <p class="rq"><b>RQ3 (configuration).</b> Under a uniform production-style configuration on a public message set and a range of outage budgets, which messages exceed their budget, and how do two countermeasures, a longer truncated freshness value and more frequent synchronisation, trade availability against forgery probability and bus load?</p>
 <p class="rq"><b>RQ4 (integration).</b> How effectively does a validator backed by the analysis catch wrong numerical claims and budget-violating configuration changes in structured AI defect reports, while the pass/fail verdict stays deterministic, and at what cost to the pipeline?</p>
 
 <h2>5. Method</h2>
 <ol>
 <li><b>Analysis (RQ1):</b> model a disruption, the frames the receiver misses, whether the truncated freshness value can still be rebuilt, and otherwise the wait for the next synchronisation, using CAN response-time analysis for the frames involved.</li>
-<li><b>Validation (RQ2):</b> a simulator of the AUTOSAR freshness scheme on a frame-level bus model carries the parameter sweeps. Two STM32 boards on a CAN FD bus measure the real bus-off recovery and reset behaviour and check key scenarios; disruptions are produced by fault injection and outages are measured at the receiver's interface to the application.</li>
+<li><b>Validation (RQ2):</b> a simulator that models the bus frame by frame, with arbitration, bus load and bus-off recovery, and implements the AUTOSAR freshness scheme in the ECUs. Disruptions are injected as faults, and outages are measured at the receiver's interface to the application. The simulator models protocol behaviour and does not reuse the analysis, so the comparison is a real check of the bound.</li>
 <li><b>Evaluation (RQ3):</b> the public SAE benchmark message set; budgets are not public, so they are varied as multiples of the message period. Synchronisation on request is discussed as a further option.</li>
-<li><b>Integration (RQ4):</b> new SecOC rules in Volvo's validation toolkit; AI reports with a fixed structure whose fields and numbers are validated against the ARXML and the analysis, with suggested changes re-checked before they are reported and a fallback to rule output. Evaluation on seeded and historical defects.</li>
+<li><b>Integration (RQ4):</b> new SecOC rules in Volvo's validation toolkit; AI reports with a fixed structure whose fields and numbers are validated against the ARXML and the analysis, with suggested changes re-checked before they are reported and a fallback to rule output. Evaluation on seeded defects, and on historical ones where available.</li>
 </ol>
 
 <h2>6. How it fits MPCSC</h2>
-<p>MPCSC asks for a substantial problem in computer systems or system-level cybersecurity, and for designing, analysing or improving a system or mechanism. This thesis analyses a deployed security mechanism in a distributed real-time embedded system under an explicit attacker model, validates the analysis on a real bus, and evaluates countermeasures with security metrics (forgery probability, outage) together with real-time metrics (response time, bus load). It then turns the analysis into a check in the integration pipeline that stays dependable when its AI component fails. It brings worst-case real-time analysis and fault recovery together with availability as a security property.</p>
+<p>MPCSC asks for a substantial problem in computer systems or system-level cybersecurity, and for designing, analysing or improving a system or mechanism. This thesis analyses a deployed security mechanism in a distributed real-time embedded system under an explicit attacker model, validates the analysis by simulating the network under faults, and evaluates countermeasures with security metrics (forgery probability, outage) together with real-time metrics (response time, bus load). It then turns the analysis into a check in the integration pipeline that stays dependable when its AI component fails. It brings worst-case real-time analysis and fault recovery together with availability as a security property.</p>
 
 <h2>7. Deliverables</h2>
 <ol>
 <li>The outage analysis and an open-source tool that computes it.</li>
-<li>Simulator and hardware measurements, and a configuration study on public message sets.</li>
+<li>The network simulator and its results, and a configuration study on a public message set.</li>
 <li>For Volvo (internal): SecOC rules in the validation toolkit and structured, validated AI defect reports with graceful degradation.</li>
 </ol>
 
@@ -84,9 +84,9 @@
 <h2>9. Plan</h2>
 <table class="plan">
 <tr><th>Weeks</th><th>Work</th></tr>
-<tr><td>Dec 2026</td><td>Pilot with two boards; reading of specifications and literature</td></tr>
+<tr><td>Dec 2026</td><td>Reading of specifications and literature</td></tr>
 <tr><td>1–4</td><td>RQ1 analysis; study of the toolkit and collection of defect cases</td></tr>
-<tr><td>5–8</td><td>RQ2 simulator and two-board validation; report structure and field validation</td></tr>
+<tr><td>5–8</td><td>RQ2 simulator and validation; report structure and field validation</td></tr>
 <tr><td>9–12</td><td>RQ3 configuration study; analysis turned into toolkit rules</td></tr>
 <tr><td>13–15</td><td>RQ4 evaluation in the pipeline; buffer</td></tr>
 <tr><td>16–20</td><td>Thesis writing</td></tr>
@@ -97,7 +97,7 @@
 <li>Freshness management is partly implemented by each OEM, so implementation choices are treated as parameters of the analysis.</li>
 <li>Outage budgets are not public, so they are varied and the assumption is stated.</li>
 <li>Production ARXML may lack some SecOC or timing parameters. In that case the rules and the report validation are evaluated on synthetic or anonymised AUTOSAR files alongside existing defect cases.</li>
-<li>Hardware may take longer than planned; the simulator is the main validation path and the two boards add measurements on a real bus.</li>
+<li>The analysis and the simulator start from the same specification. The simulator therefore implements the protocol behaviour step by step, independently of the analysis, and its timing assumptions are stated.</li>
 </ul>
 
 <h2>References</h2>

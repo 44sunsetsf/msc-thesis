@@ -29,11 +29,11 @@ ARXML 里也有车载网络的安全配置，比如 SecOC 的参数。报告要�
 
 **研究问题**
 1. 接收方受到一次有限的干扰后（保留或丢失流水号状态），某个受保护报文的认证中断最坏有多长？
-2. 在模拟器和小型 CAN FD 实验台上做故障注入，观测到的中断是否都在上界之内，上界有多保守？
+2. 在逐帧模拟整个网络的模拟器里做故障注入，观测到的中断是否都在上界之内，上界有多保守？
 3. 在公开报文集上采用量产车式的统一配置、预算取一组值时，哪些报文会超出预算？加长截短新鲜度值和更频繁地同步这两种对策，在可用性、伪造概率和总线负载之间怎样取舍？
 4. 用分析结果做校验器，能多有效地拦截结构化 AI 缺陷报告中错误的数字和超预算的配置修改，同时保持通过与否由确定性规则决定，给流水线带来多少开销？
 
-**为什么符合 MPCSC。** 论文在明确的攻击者模型下，分析一个分布式实时嵌入式系统中已部署的安全机制，在真实总线上验证，并同时用安全指标和实时指标评估对策；再把分析落实为集成流水线中的检查，在 AI 组件出错时仍然可靠。它把最坏情况的实时分析、故障恢复和作为安全性质的可用性结合在一起。
+**为什么符合 MPCSC。** 论文在明确的攻击者模型下，分析一个分布式实时嵌入式系统中已部署的安全机制，通过在故障下模拟整个网络来验证，并同时用安全指标和实时指标评估对策；再把分析落实为集成流水线中的检查，在 AI 组件出错时仍然可靠。它把最坏情况的实时分析、故障恢复和作为安全性质的可用性结合在一起。
 
 我也在和公司导师 Hamed Kiani Savadkoohi 讨论这个方向。请问它是否适合作为 MPCSC 的论文？如果有需要调整的地方，我很愿意修改。
 
@@ -66,11 +66,11 @@ ARXML also holds the security configuration of the in-vehicle network, such as t
 
 **Research questions**
 1. What is the worst-case authentication outage of a secured message after a bounded disruption of the receiver, with or without loss of freshness state?
-2. Do outages observed under fault injection, in a simulator and on a small CAN FD testbed, stay within the bound, and how pessimistic is it?
+2. Do outages observed under fault injection in a frame-level simulation of the network stay within the bound, and how pessimistic is it?
 3. Under a uniform production-style configuration on a public message set and a range of outage budgets, which messages exceed their budget, and how do a longer truncated freshness value and more frequent synchronisation trade availability against forgery probability and bus load?
 4. How effectively does a validator backed by the analysis catch wrong numerical claims and budget-violating configuration changes in structured AI defect reports, while the verdict stays deterministic, and at what cost to the pipeline?
 
-**Why I think it fits MPCSC.** The thesis analyses a deployed security mechanism in a distributed real-time embedded system under an explicit attacker model, validates the analysis on a real bus, and evaluates countermeasures with security and real-time metrics. It then turns the analysis into a check in the integration pipeline that stays dependable when its AI component fails. It brings worst-case real-time analysis and fault recovery together with availability as a security property.
+**Why I think it fits MPCSC.** The thesis analyses a deployed security mechanism in a distributed real-time embedded system under an explicit attacker model, validates the analysis by simulating the network under faults, and evaluates countermeasures with security and real-time metrics. It then turns the analysis into a check in the integration pipeline that stays dependable when its AI component fails. It brings worst-case real-time analysis and fault recovery together with availability as a security property.
 
 I am also discussing this direction with my company supervisor, Hamed Kiani Savadkoohi. Could you let me know whether it works as an MPCSC thesis? I am happy to adjust anything that does not fit.
 
