@@ -43,21 +43,21 @@
 <h2>3. System, threat model, properties and mechanisms</h2>
 <ul>
 <li><b>System:</b> ECUs using AUTOSAR SecOC on a CAN or CAN FD bus with periodic messages and fixed-priority arbitration. The main focus is counter-based freshness with periodic master–slave synchronisation, the AUTOSAR scheme for CAN. All relevant parameters are defined in ARXML and checked in Volvo's integration pipeline.</li>
-<li><b>Threat model:</b> the attacker controls one node on the bus, for example an ECU compromised through the infotainment system or a device on the diagnostic port. It holds no key for the targeted messages. It can observe, inject and replay frames, and it can trigger bus-off of a chosen ECU through CAN's error handling a bounded number of times. Resets, sleep and transient faults are handled together with attacks, since their effect on freshness is the same. Out of scope: flooding the bus, which blocks all traffic regardless of SecOC; insiders holding the key; physical-layer attacks; key distribution. In the pipeline, the AI component is treated as a part that can fail.</li>
+<li><b>Threat model:</b> the attacker controls one node on the bus, for example an ECU compromised through the infotainment system or a device on the diagnostic port. It holds no key for the targeted messages. It can observe, inject and replay frames, and it can trigger bus-off of a chosen receiver ECU through CAN's error handling a bounded number of times. Faults are treated together with attacks, and two kinds of disruption are distinguished: those after which the receiver keeps its freshness state (bus-off, transient faults) and those after which it loses it (reset, sleep without retained memory). Out of scope: flooding the bus or permanently disabling the synchronisation master, which block communication regardless of SecOC; insiders holding the key; physical-layer attacks; key distribution. In the pipeline, the AI component is treated as a part that can fail.</li>
 <li><b>Properties:</b> authenticity (bounded forgery probability), freshness (no replay), availability (the outage stays within a budget), timeliness (messages meet their deadlines), and dependability of the check (the verdict stays correct when the AI component fails).</li>
 <li><b>Mechanisms:</b> SecOC's truncated freshness value and MAC, the number of verification attempts, freshness synchronisation, and bus-off recovery.</li>
 </ul>
 
 <h2>4. Research questions</h2>
-<p class="rq"><b>RQ1 (analysis).</b> What is the worst-case authentication outage of a secured message after a disruption of the receiver, as a function of its SecOC configuration, the synchronisation scheme and the bus timing?</p>
-<p class="rq"><b>RQ2 (validation).</b> Does this bound hold on a real CAN FD bus, and how pessimistic is it?</p>
-<p class="rq"><b>RQ3 (configuration).</b> Under a uniform production-style configuration on public message sets, which messages exceed their outage budget, and how do countermeasures such as a longer truncated freshness value, more frequent synchronisation and synchronisation on request trade availability against forgery probability and bus load?</p>
-<p class="rq"><b>RQ4 (integration).</b> How accurately does a check derived from the analysis detect outage-budget violations in ARXML configurations, and how many errors in AI-written explanations and fix suggestions does validation against the analysis catch, at what cost to the pipeline?</p>
+<p class="rq"><b>RQ1 (analysis).</b> What is the worst-case authentication outage of a secured message after a bounded disruption of the receiver, with or without loss of freshness state, as a function of the disruption, the SecOC configuration, the synchronisation scheme and the bus timing?</p>
+<p class="rq"><b>RQ2 (validation).</b> Do outages observed under fault injection, in a frame-level simulator and on a small CAN FD testbed, stay within the bound, and how pessimistic is it?</p>
+<p class="rq"><b>RQ3 (configuration).</b> Under a uniform production-style configuration on public message sets and a range of outage budgets, which messages exceed their budget, and how do countermeasures such as a longer truncated freshness value, more frequent synchronisation and rate-limited synchronisation on request trade availability against forgery probability and bus load?</p>
+<p class="rq"><b>RQ4 (integration).</b> How effectively does a validator backed by the analysis catch wrong numerical claims and budget-violating configuration changes in structured AI defect reports, while the pass/fail verdict stays deterministic, and at what cost to the pipeline?</p>
 
 <h2>5. Method</h2>
 <ol>
 <li><b>Analysis (RQ1):</b> model a disruption, the frames the receiver misses, whether the truncated freshness value can still be rebuilt, and otherwise the wait for the next synchronisation, using CAN response-time analysis for the frames involved.</li>
-<li><b>Validation (RQ2):</b> a simulator of the AUTOSAR freshness scheme on a frame-level bus model, and a small CAN FD bus of STM32 boards where disruptions are produced by fault injection (bus-off of a node, reset) and outages are measured on the bus.</li>
+<li><b>Validation (RQ2):</b> a simulator of the AUTOSAR freshness scheme on a frame-level bus model, and a small CAN FD bus of STM32 boards where disruptions are produced by fault injection (bus-off of a node, reset) and outages are measured at the receiver's interface to the application. The boards are kept to a small number, and the simulator carries the broad parameter sweeps.</li>
 <li><b>Evaluation (RQ3):</b> public automotive message sets such as the SAE benchmark; budgets are not public, so they are varied as multiples of the message period.</li>
 <li><b>Integration (RQ4):</b> new SecOC rules in Volvo's validation toolkit; AI reports with a fixed structure whose fields and numbers are validated against the ARXML and the analysis, with suggested changes re-checked before they are reported and a fallback to rule output. Evaluation on seeded and historical defects.</li>
 </ol>
@@ -96,6 +96,7 @@
 <ul>
 <li>Freshness management is partly implemented by each OEM, so implementation choices are treated as parameters of the analysis.</li>
 <li>Outage budgets are not public, so they are varied and the assumption is stated.</li>
+<li>Production ARXML may lack some SecOC or timing parameters. In that case the rules and the report validation are evaluated on synthetic or anonymised AUTOSAR files alongside existing defect cases.</li>
 <li>Hardware may take longer than planned; the simulator is the main validation path and the boards add measurements on a real bus.</li>
 </ul>
 
