@@ -29,7 +29,7 @@ ARXML 里也有车载网络的安全配置，比如 SecOC 的参数。报告要�
 
 **研究问题**
 1. 接收方受到一次有限的干扰后（保留或丢失流水号状态），某个受保护报文的认证中断最坏有多长？
-2. 在逐帧模拟整个网络的模拟器里做故障注入，观测到的中断是否都在上界之内，上界有多保守？
+2. 在逐帧模拟整个网络的模拟器里做故障注入，观测到的中断是否都在上界之内，上界有多保守？（时间允许的话，再用两块开发板在真实 CAN FD 总线上补测。）
 3. 在公开报文集上采用量产车式的统一配置、预算取一组值时，哪些报文会超出预算？加长截短新鲜度值和更频繁地同步这两种对策，在可用性、伪造概率和总线负载之间怎样取舍？
 4. 用分析结果做校验器，能多有效地拦截结构化 AI 缺陷报告中错误的数字和超预算的配置修改，同时保持通过与否由确定性规则决定，给流水线带来多少开销？
 
@@ -66,7 +66,7 @@ ARXML also holds the security configuration of the in-vehicle network, such as t
 
 **Research questions**
 1. What is the worst-case authentication outage of a secured message after a bounded disruption of the receiver, with or without loss of freshness state?
-2. Do outages observed under fault injection in a frame-level simulation of the network stay within the bound, and how pessimistic is it?
+2. Do outages observed under fault injection in a frame-level simulation of the network stay within the bound, and how pessimistic is it? (If time allows, two boards on a real CAN FD bus add measurements.)
 3. Under a uniform production-style configuration on a public message set and a range of outage budgets, which messages exceed their budget, and how do a longer truncated freshness value and more frequent synchronisation trade availability against forgery probability and bus load?
 4. How effectively does a validator backed by the analysis catch wrong numerical claims and budget-violating configuration changes in structured AI defect reports, while the verdict stays deterministic, and at what cost to the pipeline?
 
