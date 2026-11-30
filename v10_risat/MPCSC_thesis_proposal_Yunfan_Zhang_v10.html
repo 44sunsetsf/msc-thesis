@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MPCSC Master's Thesis Proposal – Yunfan Zhang</title>
+<style>
+  @page { size: A4; margin: 20mm 20mm 20mm 20mm; }
+  body { font-family: "Times New Roman", Times, serif; font-size: 11pt; line-height: 1.38; color: #111; max-width: 170mm; margin: 0 auto; }
+  h1 { font-size: 15pt; margin: 0 0 4pt 0; line-height: 1.25; }
+  h2 { font-size: 12pt; margin: 13pt 0 4pt 0; }
+  p { margin: 0 0 6pt 0; text-align: justify; }
+  ul, ol { margin: 0 0 6pt 0; padding-left: 18pt; }
+  li { margin-bottom: 2pt; }
+  .meta { font-size: 10pt; color: #333; margin-bottom: 10pt; }
+  .meta td { padding: 0 10pt 0 0; vertical-align: top; }
+  table.plan { border-collapse: collapse; width: 100%; font-size: 10pt; margin: 4pt 0 6pt 0; }
+  table.plan th, table.plan td { border: 1px solid #999; padding: 3pt 5pt; text-align: left; vertical-align: top; }
+  table.plan th { background: #eee; }
+  .refs li { font-size: 10pt; margin-bottom: 1pt; }
+  .rq { margin-bottom: 4pt; }
+</style>
+</head>
+<body>
+
+<h1>Bounding SecOC Authentication Outages in In-Vehicle CAN Networks and Enforcing Them in Dependable ARXML Integration Checks</h1>
+<table class="meta">
+<tr><td><b>Student</b></td><td>Yunfan Zhang, MPCSC</td></tr>
+<tr><td><b>Company</b></td><td>Volvo Cars, Integration and Release (thesis 82429)</td></tr>
+<tr><td><b>Company supervisor</b></td><td>Hamed Kiani Savadkoohi</td></tr>
+<tr><td><b>Period</b></td><td>January–May 2027, 20 weeks, 30 ECTS</td></tr>
+</table>
+
+<h2>1. Origin of the thesis</h2>
+<p>The thesis comes from the Volvo Cars topic “Improving AI-generated Defect Reports for AUTOSAR ARXML Validation in CI/CD Pipelines”. A previous thesis in the Integration and Release team built a toolkit that checks ARXML files with deterministic rules before they enter the integration branch. The toolkit also contains an experimental AI component that explains each detected defect in free text. The company topic asks for these reports to become structured and trustworthy, to explain why each defect matters, to propose corrective actions, and to degrade gracefully when the model fails. The previous thesis gives me the engineering base. The research questions below build on the literature in Section 9.</p>
+<p>ARXML describes more than interfaces and signals. It also holds the security configuration of the in-vehicle network, including the parameters of AUTOSAR SecOC and of CAN bus-off recovery. The existing rules can check that these parameters are present and consistent. They cannot tell what a given configuration will do when the vehicle runs. A trustworthy explanation of why a security setting matters, and a corrective action that can be checked, both need an analysis that goes from configuration to run-time behaviour. The research part of this thesis grew out of that need.</p>
+
+<h2>2. Problem</h2>
+<p>Safety-relevant messages are authenticated with SecOC. To save space on CAN, SecOC transmits only the least significant bits of the freshness counter, and the receiver rebuilds the full value from its own state. The CAN profile in AUTOSAR (Profile 3) sends a 4-bit freshness value and a 28-bit MAC, and public data on production vehicles shows this layout applied to all secured messages.</p>
+<p>When a receiver misses too many frames, for example during bus-off recovery, after a reset or after sleep, it can no longer rebuild the counter. It then rejects authentic frames until the next synchronisation message arrives. During this <i>authentication outage</i> the secured message is unavailable to the application. Causing an outage needs no key: an attacker on the bus can push a chosen ECU into bus-off through CAN's error handling, as several published attacks show. Current AUTOSAR synchronisation is periodic, and the receiver has no way to request it. Recovery after bus-off is set by separate parameters in the CAN State Manager (CanSM).</p>
+<p>I have not found a method that answers, at design time and from the configuration alone: <b>for how long, in the worst case, can a safety-relevant message fail authentication?</b></p>
+
+<h2>3. System model</h2>
+<ul>
+<li><b>Network:</b> one CAN or CAN FD bus with fixed-priority arbitration and periodic messages whose deadlines do not exceed their periods.</li>
+<li><b>Security mechanism:</b> per secured PDU, the truncated freshness length λ, the truncated MAC length ℓ and the number of verification attempts R.</li>
+<li><b>Freshness management:</b> the two counter-based schemes described in the AUTOSAR SecOC specification, a single freshness counter and master–slave synchronisation (Profile 3). Timestamp-based freshness is outside the scope.</li>
+<li><b>Recovery:</b> controller recovery according to ISO 11898-1, followed by the two-level bus-off recovery of CanSM.</li>
+<li><b>Integration flow:</b> all of the above parameters are defined in ARXML and checked in Volvo's integration pipeline, where an AI component writes the defect reports.</li>
+</ul>
+
+<h2>4. Threat model</h2>
+<ul>
+<li>The attacker controls one node on the bus, for example an ECU compromised through the infotainment system, or a device on the diagnostic port.</li>
+<li>It can eavesdrop, inject, replay and delay frames, and it can push a chosen ECU into bus-off, repeatedly.</li>
+<li>It holds no key for the targeted PDU, so it can only guess MACs.</li>
+<li>Resets, wake-ups and bus errors are treated together with attacks, since their effect on freshness is the same.</li>
+<li>Out of scope: insiders holding the group key, physical-layer bit manipulation, and key distribution.</li>
+<li>In the integration flow, the AI component is treated as a component that can fail: it may produce invalid output, invent values, or be unavailable.</li>
+</ul>
+
+<h2>5. Security and dependability properties</h2>
+<ol>
+<li><b>Authenticity:</b> the probability that a forged frame is accepted stays below a bound ε. Because the receiver tries up to R+1 freshness candidates, this probability is about (R+1)·2<sup>−ℓ</sup>.</li>
+<li><b>Freshness:</b> replayed frames are rejected.</li>
+<li><b>Availability:</b> after a receiver rejoins the bus, the time until it accepts an authentic frame of a PDU (the authentication outage) stays within a budget B<sub>i</sub>.</li>
+<li><b>Timeliness:</b> every message meets its deadline.</li>
+<li><b>Dependability of the check:</b> the pass/fail verdict is decided only by deterministic rules, and remains correct and on time when the AI component fails.</li>
+</ol>
+
+<h2>6. Research questions</h2>
+<p class="rq"><b>RQ1 (analysis).</b> After a receiver has been off the bus for a given time, what is the worst-case authentication outage of a secured PDU, expressed in λ, R, the synchronisation scheme and period, the CanSM recovery parameters, and the worst-case response times of data and synchronisation frames?</p>
+<p class="rq"><b>RQ2 (validation).</b> Is this bound safe on a real CAN FD bus, and how pessimistic is it, for single disconnections, repeated bus-off, resets and high bus load?</p>
+<p class="rq"><b>RQ3 (configuration space).</b> On public automotive message sets with a uniform production-style configuration, which safety-relevant messages exceed their outage budget, and how do three countermeasures trade availability against forgery probability and bus load: a longer truncated freshness value, a shorter synchronisation period, and synchronisation on request?</p>
+<p class="rq"><b>RQ4 (integration).</b> When the analysis is enforced as a deterministic check in the integration pipeline, and every quantitative statement in the AI defect report is computed by the analysis and validated, does the check stay correct and consistent when the AI component fails?</p>
+
+<h2>7. Method</h2>
+<ol>
+<li><b>Analysis (RQ1).</b> A disconnection is split into four parts: its duration, the frames missed during it, whether the truncated freshness value still allows reconstruction, and otherwise the longest wait for synchronisation. Response times of data and synchronisation frames come from CAN response-time analysis. Repeated bus-off with two-level recovery is analysed as a sequence of events.</li>
+<li><b>Validation (RQ2).</b> A Python simulator implements both freshness schemes according to the AUTOSAR specification on a frame-level bus model. A small CAN FD bus of four STM32 boards (FDCAN) is used for measurements: disconnections are produced by stopping the controller or resetting the board, and a logic analyser timestamps bus traffic and board events on one time base.</li>
+<li><b>Evaluation (RQ3).</b> The SAE benchmark and other public message sets, with deadlines equal to periods. Outage budgets are not public, so they are swept as multiples of the period. Metrics: messages over budget, worst-case outage, forgery probability, bus load and worst-case response time.</li>
+<li><b>Integration (RQ4).</b> New SecOC/CanSM rules in Volvo's validation toolkit. The AI report follows a fixed schema with constrained generation, each field is validated against the ARXML and the rule output, suggested configuration changes are re-checked by the analysis and the rules before they are reported, and the report falls back to rule output when the model fails. Evaluation on seeded and historical defect cases: detection rate, field correctness, consistency across runs, and behaviour under model failure.</li>
+</ol>
+
+<h2>8. How it fits MPCSC</h2>
+<p>MPCSC asks for a substantial problem in computer systems or system-level cybersecurity, and for designing, analysing or improving a system or mechanism. This thesis analyses a deployed security mechanism in a distributed real-time embedded system under an explicit attacker model, validates the analysis with system-level experiments, and evaluates it with security metrics (forgery probability, authentication outage) together with real-time metrics (response time, deadlines). It then turns the analysis into a check that stays dependable while one of its components, the AI, may fail. The work brings worst-case real-time analysis and fault recovery together with availability as a security property.</p>
+
+<h2>9. Related work the thesis builds on</h2>
+<ul>
+<li><b>In-vehicle network attacks and CAN security:</b> Checkoway et al. 2011; Miller and Valasek 2015; Serag et al. (NDSS 2027).</li>
+<li><b>Attacks through CAN error handling:</b> Cho and Shin (CCS 2016); Rogers and Rasmussen 2022.</li>
+<li><b>SecOC and freshness management:</b> the AUTOSAR SecOC and CanSM specifications (R24-11); Rosenstatter et al. (PRDC 2019); Zelle and Gürgens 2021; Nasser et al. 2017; Xu et al. 2026.</li>
+<li><b>CAN response-time analysis:</b> Tindell et al. 1995; Davis et al. 2007.</li>
+<li><b>Dependable AI output:</b> constrained structured generation (Dong et al. 2024; Geng et al. 2025), hallucination in language models (Huang et al. 2023), and validating generated fixes before use (Xia et al. 2023).</li>
+</ul>
+
+<h2>10. Deliverables</h2>
+<ol>
+<li>The outage analysis and an open-source tool that computes it.</li>
+<li>Simulator and hardware measurements.</li>
+<li>A configuration study on public message sets.</li>
+<li>For Volvo (internal): SecOC/CanSM rules in the validation toolkit and structured, validated AI defect reports with graceful degradation.</li>
+</ol>
+
+<h2>11. Plan</h2>
+<table class="plan">
+<tr><th>Weeks</th><th>Research</th><th>Integration at Volvo</th></tr>
+<tr><td>Dec 2026</td><td colspan="2">Two-board pilot (CAN FD and logic-analyser measurement); reading of specifications and literature</td></tr>
+<tr><td>1–3</td><td>RQ1 model and derivation</td><td>Study the toolkit, collect defect cases, design the report schema</td></tr>
+<tr><td>4–8</td><td>Simulator and hardware validation (RQ2)</td><td>Constrained generation, field validation, fallback</td></tr>
+<tr><td>9–11</td><td>Message-set evaluation (RQ3)</td><td>Re-checked fix suggestions, CI integration</td></tr>
+<tr><td>12–14</td><td>Analysis as rules</td><td>SecOC/CanSM rules, evaluation (RQ4)</td></tr>
+<tr><td>15–16</td><td>Buffer</td><td>Robustness tests, feedback from engineers</td></tr>
+<tr><td>17–20</td><td colspan="2">Thesis writing</td></tr>
+</table>
+
+<h2>12. Main risks</h2>
+<ul>
+<li>Freshness management is implemented by each OEM. I model the two schemes from the AUTOSAR specification and treat implementation choices as parameters.</li>
+<li>Outage budgets are not public, so they are swept and the assumption is stated.</li>
+<li>Hardware may take longer than planned. The simulator is the main validation path and the boards add measurements on a real bus.</li>
+</ul>
+
+<h2>References</h2>
+<ol class="refs">
+<li>AUTOSAR. Specification of Secure Onboard Communication (CP R24-11); Specification of Secure Onboard Communication Protocol (FO R24-11); Specification of CAN State Manager (CP R24-11).</li>
+<li>S. Checkoway et al. Comprehensive Experimental Analyses of Automotive Attack Surfaces. USENIX Security 2011.</li>
+<li>C. Miller, C. Valasek. Remote Exploitation of an Unaltered Passenger Vehicle. Black Hat USA 2015.</li>
+<li>S. Serag et al. SoK: Kicking CAN Down the Road. Systematizing CAN Security Knowledge. NDSS 2027 (arXiv 2510.02960).</li>
+<li>K.-T. Cho, K. G. Shin. Error Handling of In-vehicle Networks Makes Them Vulnerable. ACM CCS 2016.</li>
+<li>M. Rogers, K. Rasmussen. Silently Disabling ECUs and Enabling Blind Attacks on the CAN Bus. arXiv 2201.06362, 2022.</li>
+<li>T. Rosenstatter, C. Sandberg, T. Olovsson. Extending AUTOSAR's Counter-based Solution for Freshness of Authenticated Messages in Vehicles. IEEE PRDC 2019.</li>
+<li>D. Zelle, S. Gürgens. BusCount: A Provable Replay Protection Solution for Automotive CAN Networks. Security and Communication Networks, 2021.</li>
+<li>A. Nasser, D. Ma, P. Muralidharan. An Approach for Building Security Resilience in AUTOSAR Based Safety Critical Systems. Journal of Cyber Security and Mobility 6(3), 2017.</li>
+<li>Y. Xu, C. Wang, M. Ma. CAST-SecOC: A Configuration-Aware Multidimensional Testing Method for AUTOSAR SecOC over CAN FD. Sensors 26(19), 2026.</li>
+<li>K. Tindell, A. Burns, A. Wellings. Calculating Controller Area Network (CAN) Message Response Times. Control Engineering Practice 3(8), 1995.</li>
+<li>R. Davis, A. Burns, R. Bril, J. Lukkien. Controller Area Network (CAN) Schedulability Analysis: Refuted, Revisited and Revised. Real-Time Systems 35(3), 2007.</li>
+<li>Y. Dong et al. XGrammar: Flexible and Efficient Structured Generation Engine for Large Language Models. arXiv 2411.15100, 2024.</li>
+<li>S. Geng et al. JSONSchemaBench: A Rigorous Benchmark of Structured Outputs for Language Models. arXiv 2501.10868, 2025.</li>
+<li>L. Huang et al. A Survey on Hallucination in Large Language Models: Principles, Taxonomy, Challenges, and Open Questions. arXiv 2311.05232, 2023.</li>
+<li>C. S. Xia, Y. Wei, L. Zhang. Automated Program Repair in the Era of Large Pre-trained Language Models. ICSE 2023.</li>
+</ol>
+
+</body>
+</html>
