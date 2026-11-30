@@ -1,0 +1,1 @@
+Copied from github.com/commaai/opendbc (MIT licence), 2026-11-30: opendbc/dbc/generator/toyota/toyota_secoc_pt.dbc and opendbc/car/secoc.py. Public evidence of Toyota SecOC layout (Profile 3 style: 2-bit msg counter + 2-bit reset flag + 28-bit MAC on every secured message).
