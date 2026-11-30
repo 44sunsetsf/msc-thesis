@@ -17,3 +17,7 @@ MPHPC & MPCSC Master Thesis Student Information*
 v8_draft/
 # 给其他 AI 的交接包（含私有内容）
 交接包*
+# 私有仓库（44sunsetsf/msc-thesis-private）的 git 目录和同步脚本
+.git-private/
+sync_private.sh
+私有仓库说明.md
