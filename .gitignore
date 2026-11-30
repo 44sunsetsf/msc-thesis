@@ -1,0 +1,7 @@
+.DS_Store
+# 签过字的协议和协议原件：含个人信息和公司条款，不进仓库
+Student Engagement Agreement*
+# 论文 PDF 受出版社版权约束，只留在本地；阅读笔记会提交
+papers/*.pdf
+# 公司数据不进这个仓库（协议要求 Volvo 数据不放私人设备和私人服务）
+volvo_data/

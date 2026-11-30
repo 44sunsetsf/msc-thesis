@@ -1,0 +1,128 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>MPCSC thesis proposal, Yunfan Zhang</title>
+<style>
+body{font-family:Calibri,Arial,sans-serif;font-size:10.5pt;line-height:1.35;margin:1.8cm 2cm}
+h1{font-size:14pt;margin:0 0 4pt}
+h2{font-size:11.5pt;margin:12pt 0 3pt}
+p,li{margin:3pt 0}
+ul,ol{margin:3pt 0;padding-left:18pt}
+.meta{color:#333;margin:0 0 6pt}
+table{border-collapse:collapse;margin:4pt 0;font-size:10pt}
+td,th{border:1px solid #999;padding:2pt 5pt;vertical-align:top;text-align:left}
+</style></head><body>
+
+<h1>Security and Timing of SecOC Configuration Changes in Volvo's In-Vehicle CAN Networks</h1>
+<p class="meta">Project description for a master's thesis in MPCSC (DATX05, 30 hec), one student, 20 weeks from January 2027<br>
+Student: Yunfan Zhang<br>
+Company: Volvo Cars, Integration and Release team. Company supervisor: Hamed Kiani Savadkoohi<br>
+Based on the company's thesis topic: <i>Improving AI-generated Defect Reports for AUTOSAR ARXML Validation in CI/CD Pipelines</i>
+(<a href="https://annonsportal.chalmers.se/CareerServices/en/Ads/Details/4895">description</a>)</p>
+
+<h2>Summary</h2>
+<p>The system in this thesis is the in-vehicle CAN and CAN FD network of a Volvo car: its ECUs, the frames they exchange, and AUTOSAR Secure Onboard Communication (SecOC), which authenticates safety- and security-relevant messages with a truncated MAC and a freshness value. The network is configured by the ARXML system description, and every change to that description passes a CI gate run by the Integration and Release team. The team wants a language model in the gate to explain each defect and propose a correction.</p>
+<p>For SecOC, whether a correction is right cannot be decided from the file. Authenticating a PDU with a common SecOC profile adds 4 bytes (a 24-bit MAC and the 8 transmitted bits of the freshness value) to every transmission of it, which is half of a classic CAN frame. On CAN FD, the same 4 bytes can push a frame to the next allowed payload size, for example from 32 to 48 bytes. The longer frame occupies the bus for longer and delays every lower-priority frame on that bus, and the sending and receiving ECUs compute a CMAC for each message. A correction that makes the PDU fit by shortening the MAC lowers security instead, and moving a signal to another PDU can change which ECUs hold the key that protects it. So a security correction is a trade-off between authenticity, freshness and the real-time behaviour of the network.</p>
+<p>I will build a model of what a SecOC change does to the network, derived from the ARXML: worst-case response times of all frames on the affected bus, bus load, added cryptographic work on each ECU, and the security level of each protected signal under an explicit attacker. On top of it I will design a check that decides whether a proposed change keeps the network both secure and schedulable, validate it against an independent timing simulation, published results and engineer judgement, and use it to measure on Volvo's real clusters what authentication costs and how often corrections that look valid in the file break timing or weaken security. The research contribution is this network-level analysis and check. The language model and the structured defect reports the company asked for sit on top of it.</p>
+
+<h2>1. The system and the problem</h2>
+<ul>
+<li><b>Network.</b> CAN (up to 8 data bytes per frame) and CAN FD (payload sizes 0–8, 12, 16, 20, 24, 32, 48 or 64 bytes) clusters. Each frame has an identifier that is also its priority in bus arbitration, a sending ECU and a transmission mode: cyclic with a period, event-triggered with a minimum delay between transmissions, or mixed. Transmission is non-preemptive, so a long low-priority frame can block a high-priority one.</li>
+<li><b>Configuration.</b> The ARXML system description defines the clusters and bit rates, frames and identifiers, how signals are packed into PDUs and frames, the transmission modes and timing, and the SecOC parameters of each secured PDU: authenticator (truncated MAC) length, length of the transmitted part of the freshness value, and Data ID. The keys, the algorithm and the Freshness Value Manager are configured in the ECUs and are not in the system description.</li>
+<li><b>Gate.</b> A CI job runs a deterministic validator (built in a previous thesis in the team) on every change to the description. The integrated description is used to generate the ECUs' communication stacks, so an accepted change becomes behaviour on the bus.</li>
+</ul>
+<p>Typical SecOC defects are a signal that should be authenticated sitting in an unauthenticated PDU, a MAC or freshness value shorter than required, Data IDs reused between PDUs that share a key, and sender and receiver disagreeing on a SecOC parameter. Each has several possible corrections: authenticating the PDU in place, moving the signal to a PDU that has room, moving the frame to CAN FD where the cluster allows it, or choosing another MAC length. They differ in what they do to the bus and to who can forge the signal, and neither the current validator nor a model reading the file can see that.</p>
+
+<h2>2. Threat model</h2>
+<p><b>Assets.</b> Authenticity and freshness of the protected signals, and their timely delivery.</p>
+<p><b>Attacker.</b> The standard in-vehicle attacker: someone who has taken control of the software of one ECU on a cluster, which has been shown remotely on production vehicles (Checkoway et al., 2011; Miller and Valasek, 2015), or who has physical access to the bus. The attacker can read all traffic on that cluster and send any frame. Their goal is to make a receiver accept a forged or replayed message for a protected signal.</p>
+<p><b>Keys.</b> SecOC uses symmetric keys, and on a broadcast bus a PDU's key is held by its sender and all its receivers. An attacker who controls any of these ECUs can forge that PDU without breaking anything, and SecOC only protects against ECUs that do not hold the key. I will find out from Volvo whether keys are assigned per PDU, per sender or per cluster. For each protected signal, the analysis then reports which ECUs could forge it and, for all other ECUs, how hard forgery and replay are.</p>
+<p><b>Sources of bad changes.</b> Changes are proposed by engineers and, in the planned gate, by the language model, which makes mistakes and gives different answers between runs. The check has to catch a harmful change whatever its source.</p>
+<p><b>Trusted, and out of scope.</b> The keys and hardware security modules, the validator and CI infrastructure, and the timing data in the description are trusted. Flooding and bus-off attacks, which SecOC is not designed to stop, are out of scope, as are key management, Ethernet and SOME/IP, gateway routing between clusters, side channels and attacks on the CI infrastructure.</p>
+
+<h2>3. Properties the network must keep</h2>
+<ul>
+<li><b>S1 Authenticity.</b> For each protected signal: the set of ECUs that hold its key, and for every other ECU the probability that at least one forged message is accepted within a time window <i>W</i>. With an <i>m</i>-bit MAC and <i>r</i> forged frames per second, this is 1 − (1 − 2<sup>−<i>m</i></sup>)<sup><i>rW</i></sup>. For a 24-bit MAC and 1,000 frames per second, it is about 19% within one hour. The attacker's rate <i>r</i> is bounded by the bandwidth left on the bus in the timing model, and verification-failure counters or intrusion detection, where configured, are taken into account. The attack traffic itself is not added to the S3 check.</li>
+<li><b>S2 Freshness.</b> Replayed messages are rejected, and after lost messages the receiver resynchronises within a bound. With only a few bits of the freshness value transmitted, how long resynchronisation takes depends on how often the Freshness Value Manager sends synchronisation messages (Rosenstatter et al., 2019). This is not in the ARXML. I take it from Volvo's ECU configuration, or treat it as a parameter if that is not available.</li>
+<li><b>S3 Timeliness.</b> Every frame on the cluster meets its deadline in the worst case, and bus load stays within Volvo's design limit. Where the SecOC processing periods in the sending and receiving ECUs are known, they are added to the bus response time to give the signal's latency.</li>
+</ul>
+<p>The per-signal requirements for S1 and S2 come from Volvo's security requirements, which under ISO/SAE 21434 follow from the threat analysis. If they cannot be obtained in usable form, a change must leave every signal no weaker than before, with the AUTOSAR profiles as the minimum. Deadlines come from the timing requirements in the description where present and otherwise equal the period, or the minimum inter-arrival time for event-triggered frames. The added cryptographic work on each ECU is reported as CMAC operations per second with an estimate of HSM utilisation, based on published measurements on automotive HSMs (Folkemark and Rydberg, 2021). It is not a pass or fail criterion, since the ECUs' base load is not in the description.</p>
+
+<h2>4. What I will design and build</h2>
+<ul>
+<li><b>Network model from the ARXML.</b> For each cluster: bit rate (and data-phase bit rate for CAN FD), frames with identifiers, payload sizes, transmission modes and senders, receivers of each PDU, and SecOC parameters. I reuse the toolkit's parser, or the open-source cantools library (MIT licence), which already reads frames, transmission timing, senders, receivers and SecOC parameters from ARXML. The extracted model is checked against Volvo's own communication matrix for a sample of frames, since every later result depends on it.</li>
+<li><b>Timing analysis.</b> Worst-case response-time analysis for CAN following Davis et al. (2007), using the busy-period analysis over multiple instances, because with queuing jitter and deadlines equal to periods the single-instance test is not sufficient. Frame lengths use worst-case bit stuffing (135 bits for an 8-byte frame with a standard identifier, 160 with an extended one). For CAN FD, the analysis uses the discrete payload sizes, the 17- or 21-bit CRC with its fixed stuff bits and the two bit rates, following Bordoloi and Samii (2014). Transmit buffers are assumed to be priority-ordered. For ECUs that Volvo confirms use FIFO buffers, I use the analysis of Davis et al. (2013). Queuing jitter that the description does not contain is varied in a sensitivity analysis. Error frames and retransmissions are left out, so the bounds hold for error-free operation.</li>
+<li><b>Security analysis.</b> S1 and S2 per signal as defined above, including which ECUs hold each key, and Data ID reuse under a shared key.</li>
+<li><b>The check in the gate.</b> A correction is a list of typed operations (set a SecOC parameter, move a signal to another PDU, change a frame's format), never raw ARXML. The check applies it to a copy, re-runs the validator, recomputes S1–S3 for the affected cluster, and accepts the change only if they hold. Otherwise it returns the reason, for example which frame now misses its deadline and by how much. Accepted changes are shown to the engineer as suggestions, with what they do to the network. Nothing is merged automatically.</li>
+<li><b>Model-proposed corrections and structured reports.</b> The company's original deliverable. The model proposes typed corrections and writes schema-constrained reports with validated fields. When the check rejects a correction, the model may propose again with the check's reason, a fixed number of times. When the model is unavailable or returns invalid output, a deterministic fallback reports the validator's finding alone. The check is useful without the model, so RQ3 is where the model's value is measured.</li>
+</ul>
+<p>To produce SecOC cases for the evaluation, I add validator rules for the defects in Section 1.</p>
+
+<h2>5. Research questions</h2>
+<ol>
+<li>On Volvo's CAN and CAN FD clusters, what does authenticating the signals that require it cost in worst-case response time, bus load and ECU cryptographic work? For how many SecOC corrections does a file-level check accept a change that breaks a deadline, only fits by weakening the MAC or freshness value, or gives more ECUs the key of a signal? How much load can each cluster take before such conflicts start?</li>
+<li>Does the network-level check accept and reject the same changes as independent ground truth, namely timing simulation and engineer judgement? How pessimistic are its timing bounds?</li>
+<li>How often does the model propose a correction that passes the check, with and without the check's reasons, and how does it compare with a deterministic search over the same typed operations, in success rate and size of the change?</li>
+</ol>
+
+<h2>6. Method and evaluation</h2>
+<p><b>Data.</b> The cluster descriptions that pass the gate, real defect cases from the toolkit, and seeded SecOC defects in anonymised copies of real clusters. If few PDUs are secured today, RQ1 is answered as a what-if analysis: authenticate the signals that the requirements mark as protected and measure the effect on the real message sets. To make sure RQ1 has a result even if today's clusters have ample headroom, I also scale the load by adding signals and frames until conflicts appear, which shows how much margin each cluster has left.</p>
+<p><b>Ground truth.</b> I write both the analysis and the check, so agreement between them shows little. The timing analysis is first tested on the worked examples published by Davis et al. (2007), then compared with a timing-accurate CAN simulation that I did not write: Vector CANoe if Volvo makes it available, otherwise RTaW-Sim. A simulation rarely hits the worst case, so it can show that a bound is wrong, if an observed response time exceeds it, and how pessimistic the bounds are, but it cannot prove them. A Volvo integration or security engineer labels a sample of seeded corrections as acceptable or not, before the check is run on them, and disagreements with the check are reported and discussed.</p>
+<p><b>Configurations.</b></p>
+<table>
+<tr><th></th><th>Configuration</th><th>Purpose</th></tr>
+<tr><td>(a)</td><td>Current free-text AI component</td><td>Baseline for the reports</td></tr>
+<tr><td>(b)</td><td>Typed corrections checked by the file-level validator only</td><td>RQ1</td></tr>
+<tr><td>(c)</td><td>(b) + network-level check</td><td>RQ2, RQ3</td></tr>
+<tr><td>(d)</td><td>(c) + model retries with the check's reasons</td><td>RQ3</td></tr>
+<tr><td>(e)</td><td>Deterministic search over single typed operations and pairs of them</td><td>Non-AI baseline for RQ3</td></tr>
+</table>
+<p><b>Metrics.</b> Change in worst-case response time and slack per frame, bus load, CMAC operations per ECU; key holders and S1 and S2 per signal before and after; false accepts and false rejects of the check; bound pessimism against simulation; share of SecOC defects corrected without violating S1–S3; size of the change; run time of the check per change.</p>
+<p><b>Evaluation of the reports, following the company's criteria.</b> Correctness of the explanation against the rule documentation and the check's results; consistency of the structured output across runs; robustness when the model returns invalid output; degradation when the model is unavailable (fallback rate and latency); and usefulness, in one session where integration engineers compare baseline and new reports blind on a sample.</p>
+
+<h2>7. Related work and what is new</h2>
+<p><b>Timing of CAN networks.</b> Davis et al. (2007) corrected the original CAN response-time analysis, and Davis et al. (2013) extended it to FIFO transmit queues. Bordoloi and Samii (2014) give transmission-time bounds for CAN FD and study how signals are packed into CAN FD frames under timing constraints.</p>
+<p><b>Security under real-time constraints.</b> Lin et al. (2013) and Lin, Zhu and Sangiovanni-Vincentelli (2015) add MACs to CAN messages during design-time mapping and optimise security and schedulability together. Xie et al. (2019) explore the design space of CAN FD under security and timing constraints, which is close to the corrections considered here. LASAN (Mundhenk et al., 2017) designs authentication with low bandwidth and computation overhead. CAST-SecOC (Xu et al., 2026) tests SecOC configurations over CAN FD on a prototype, including timing budgets under load. Rosenstatter et al. (2019) analyse AUTOSAR's counter-based freshness and propose faster resynchronisation. vatiCAN (Nürnberger and Rossow, 2016) and the survey by Lotto et al. (2024) compare the security properties of CAN authentication schemes.</p>
+<p><b>Language models and configuration changes.</b> Defences for LLM-integrated systems enforce policies outside the model (Debenedetti et al., 2025), and LLMSecConfig (2025) repairs container misconfigurations with an LLM and checks the result with static analysis. In both, the check is a rule about the artefact itself.</p>
+<p><b>Gap.</b> The security-aware CAN work above designs or optimises a whole network at design time, mostly on benchmark or single case-study message sets, or tests a SecOC implementation on a prototype. I use its analyses and do not propose a new one. What has not been studied is the situation at integration: a production network that receives a steady stream of small changes, each of which has to be checked for security and timing against the network as it is. The previous thesis provides the gate and the validator that host the work. I expect to contribute:</p>
+<ul>
+<li>a model of what a SecOC change does to a CAN or CAN FD network (response times, bus load, ECU work, key exposure and forgery and replay resistance), built from the ARXML at the integration gate and validated against independent simulation and published results;</li>
+<li>a network-level check of proposed changes in the CI gate whose verdict does not depend on the model;</li>
+<li>measurements on a current OEM's production clusters of what authentication costs, how much margin is left, and how often a file-level check accepts changes the network cannot carry;</li>
+<li>an evaluation of model-proposed corrections against a deterministic search under the same check.</li>
+</ul>
+
+<h2>8. How the thesis meets the MPCSC requirements</h2>
+<p>The thesis is about a distributed real-time embedded system, the in-vehicle network, and how to keep it both authenticated and schedulable while its configuration keeps changing: I analyse its response times, bus load, ECU work and resistance to an attacker on the bus, and build the mechanism in its integration pipeline that decides which changes it accepts.</p>
+
+<h2>9. Plan and risks</h2>
+<ul>
+<li>Weeks 1–3: literature; written confirmation with the company supervisor of scope and data (complete cluster descriptions, key assignment, security requirements, simulation tool, engineer time); threat model and properties; choice of clusters; planning report.</li>
+<li>Weeks 4–7: network model from the ARXML and its check against Volvo's communication matrix; CAN and CAN FD response-time analysis tested on the published examples; simulation set-up.</li>
+<li>Weeks 8–10: SecOC overhead and security analysis; RQ1 on Volvo clusters, including load scaling; comparison of the bounds with simulation (RQ2); engineer labelling of seeded corrections.</li>
+<li>Weeks 11–14: the check in the gate, typed corrections, structured reports and fallback; mid-point check with the supervisors.</li>
+<li>Weeks 15–16: acceptance and rejection of corrections against ground truth (RQ2), RQ3 experiments and the deterministic search baseline.</li>
+<li>Week 17: engineer review session on the reports.</li>
+<li>Weeks 18–20: report, presentation before 15 June, opposition.</li>
+</ul>
+<p>The core is the network model, the check and RQ1–RQ2. If time is short, RQ3 is reduced to the model without retries against the deterministic search. The main risk is data. The analysis needs the complete description of each cluster, with all frames and transmission modes. If the gate sees only per-ECU extracts, I will ask for the cluster descriptions from the team that owns the network design, and this is settled before the planning report. The work is done at Volvo Cars in Gothenburg with company equipment. Volvo Cars reviews drafts for confidential information, and examples in the public report are anonymised or synthetic.</p>
+
+<h2>References</h2>
+<p style="font-size:9.5pt">AUTOSAR (2024). Specification of Secure Onboard Communication, R24-11, and SecOC Protocol Specification. ·
+Bordoloi, U. D. and Samii, S. (2014). The Frame Packing Problem for CAN-FD. IEEE RTSS. ·
+Checkoway, S. et al. (2011). Comprehensive Experimental Analyses of Automotive Attack Surfaces. USENIX Security. ·
+Davis, R. I., Burns, A., Bril, R. J. and Lukkien, J. J. (2007). Controller Area Network (CAN) schedulability analysis: Refuted, revisited and revised. Real-Time Systems 35(3). ·
+Davis, R. I., Kollmann, S., Pollex, V. and Slomka, F. (2013). Schedulability analysis for Controller Area Network (CAN) with FIFO queues, priority queues and gateways. Real-Time Systems 49(1). ·
+Debenedetti, E. et al. (2025). Defeating Prompt Injections by Design (CaMeL). arXiv:2503.18813. ·
+Folkemark, M. and Rydberg, V. (2021). Performance Evaluation of a Hardware Security Module in Vehicles. Master's thesis, Chalmers. ·
+ISO/SAE 21434:2021, Road vehicles: Cybersecurity engineering. ·
+Lin, C.-W., Zhu, Q., Phung, C. and Sangiovanni-Vincentelli, A. (2013). Security-Aware Mapping for CAN-Based Real-Time Distributed Automotive Systems. ICCAD. ·
+Lin, C.-W., Zhu, Q. and Sangiovanni-Vincentelli, A. (2015). Security-Aware Modeling and Efficient Mapping for CAN-Based Real-Time Distributed Automotive Systems. IEEE Embedded Systems Letters 7(1). ·
+LLMSecConfig (2025). An LLM-Based Approach for Fixing Software Container Misconfigurations. arXiv:2502.02009. ·
+Lotto, A., Marchiori, F., Brighente, A. and Conti, M. (2024). A Survey and Comparative Analysis of Security Properties of CAN Authentication Protocols. IEEE Communications Surveys and Tutorials. arXiv:2401.10736. ·
+Miller, C. and Valasek, C. (2015). Remote Exploitation of an Unaltered Passenger Vehicle. Technical report. ·
+Mundhenk, P. et al. (2017). Security in Automotive Networks: Lightweight Authentication and Authorization. ACM TODAES 22(2). ·
+Nürnberger, S. and Rossow, C. (2016). vatiCAN: Vetted, Authenticated CAN Bus. CHES. ·
+Rosenstatter, T., Sandberg, C. and Olovsson, T. (2019). Extending AUTOSAR's Counter-based Solution for Freshness of Authenticated Messages in Vehicles. IEEE PRDC. ·
+Xie, Y., Zeng, G., Kurachi, R., Takada, H. and Xie, G. (2019). Security/Timing-Aware Design Space Exploration of CAN FD for Automotive Cyber-Physical Systems. IEEE Transactions on Industrial Informatics 15(2). ·
+Xu, Y., Wang, C. and Ma, M. (2026). CAST-SecOC: A Configuration-Aware Multidimensional Testing Method for AUTOSAR SecOC over CAN FD. Sensors 26(19).</p>
+
+</body></html>
