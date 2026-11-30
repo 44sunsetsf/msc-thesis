@@ -1,8 +1,9 @@
-# 给 Risat 的邮件（v11，2026-11-30，未发）
+# 给 Risat 的邮件（v11 定稿，2026-11-30，未发）
 
 发之前：
 1. 先跟 Hamed 确认三件事：Volvo 的新鲜度方案是计数器还是时间戳；研究部分在公司外用公开数据做是否可以；检查工具里能否加 SecOC 规则。
-2. 附件：`MPCSC_thesis_proposal_Yunfan_Zhang_v11.pdf`。
+2. 附件：`MPCSC_thesis_proposal_Yunfan_Zhang_revised.pdf`（和 v11 的 PDF 内容相同，只是文件名不带版本号）。
+4. 要发的英文正文在 `email_final_EN.txt`（纯文本，可直接复制到 Outlook）。如果 Hamed 已经同意，把倒数第二段第一句换成：`My company supervisor, Hamed Kiani Savadkoohi, supports this direction.`
 3. 在原来那串邮件里回复 Risat 11-28 那封，抄送 Örjan。
 
 ---
@@ -30,8 +31,8 @@ ARXML 里也有车载网络的安全配置，比如 SecOC 的参数。报告要�
 **研究问题**
 1. 接收方受到一次有限的干扰后（保留或丢失流水号状态），某个受保护报文的认证中断最坏有多长？
 2. 在逐帧模拟整个网络的模拟器里做故障注入，观测到的中断是否都在上界之内，上界有多保守？（时间允许的话，再用两块开发板在真实 CAN FD 总线上补测。）
-3. 在公开报文集上采用量产车式的统一配置、预算取一组值时，分别在保留和丢失流水号状态的干扰下，哪些报文会超出预算？加长截短新鲜度值和更频繁地同步这两种对策，在可用性、伪造概率和总线负载之间怎样取舍？
-4. 用分析结果做校验器，检查结构化 AI 缺陷报告里的数字和修改建议时，有多大比例的 AI 输出会被拒绝？有多大比例的缺陷仍能得到有效、有用的报告，而不必退回只有规则结果的报告？给流水线带来多少开销？
+3. 在公开报文集上采用量产车式的统一配置时，哪些报文会超出中断预算？加长截短新鲜度值和更频繁地同步这两种对策，在可用性、伪造概率和总线负载之间怎样取舍？
+4. 用分析结果校验 AI 缺陷报告时，有多少 AI 输出会被拒绝，有多少缺陷仍能得到有用的报告，给流水线带来多少开销？
 
 **为什么符合 MPCSC。** 论文在明确的攻击者模型下，分析一个分布式实时嵌入式系统中已部署的安全机制，通过在故障下模拟整个网络来验证，并同时用安全指标和实时指标评估对策；再把分析落实为集成流水线中的检查，在 AI 组件出错时仍然可靠。它把最坏情况的实时分析、故障恢复和作为安全性质的可用性结合在一起。
 
@@ -67,8 +68,8 @@ ARXML also holds the security configuration of the in-vehicle network, such as t
 **Research questions**
 1. What is the worst-case authentication outage of a secured message after a bounded disruption of the receiver, with or without loss of freshness state?
 2. Do outages observed under fault injection in a frame-level simulation of the network stay within the bound, and how pessimistic is it? (If time allows, two boards on a real CAN FD bus add measurements.)
-3. Under a uniform production-style configuration on a public message set and a range of outage budgets, which messages exceed their budget after disruptions with and without loss of freshness state, and how do a longer truncated freshness value and more frequent synchronisation trade availability against forgery probability and bus load?
-4. When a validator backed by the analysis checks the numbers and suggested configuration changes in structured AI defect reports, what share of the AI output is rejected, what share of defects still receive a valid and useful report without falling back to bare rule output, and at what cost to the pipeline?
+3. On a public message set with a uniform production-style configuration, which messages exceed their outage budget, and how do a longer truncated freshness value and more frequent synchronisation trade availability against forgery probability and bus load?
+4. When the AI defect reports are validated against the analysis, how much of the AI output is rejected, how many defects still receive a useful report, and at what cost to the pipeline?
 
 **Why I think it fits MPCSC.** The thesis analyses a deployed security mechanism in a distributed real-time embedded system under an explicit attacker model, validates the analysis by simulating the network under faults, and evaluates countermeasures with security and real-time metrics. It then turns the analysis into a check in the integration pipeline that stays dependable when its AI component fails. It brings worst-case real-time analysis and fault recovery together with availability as a security property.
 
