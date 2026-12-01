@@ -1,29 +1,22 @@
 .DS_Store
-# 签过字的协议和协议原件：含个人信息和公司条款，不进仓库
+# 仓库公开（2026-11-30 起）。下面这些只留在本地；文字部分同步到私有仓库 msc-thesis-private。
+# Volvo 协议：含个人信息和公司条款
+合同/
 Student Engagement Agreement*
 # 公司数据不进这个仓库（协议要求 Volvo 数据不放私人设备和私人服务）
 volvo_data/
-# 仓库公开（2026-11-30 起）。下面这些只留在本地：
 # 出版社的论文 PDF 和阅读笔记
 papers/
-# 别人写给我的邮件
-原始资料/risat_orjan_thread.txt
-原始资料/邮件记录_Risat_Örjan.md
-# 学校发给学生的材料
-MPHPC & MPCSC Master Thesis Student Information*
-# 私人工作笔记
+# 和 Risat、Örjan 的邮件记录，待发的邮件草稿
+邮件/
+# 私人工作笔记（含缝合配方）
+笔记/
 进度.md
 交接_思路历程.md
-v8_draft/
-# 给其他 AI 的交接包（含私有内容）
-交接包*
-# 私有仓库（44sunsetsf/msc-thesis-private）的 git 目录和同步脚本
+研究执行计划.md
+# 学校发给学生的材料
+原始资料/MPHPC & MPCSC Master Thesis Student Information*
+# 私有仓库的 git 目录、同步脚本和说明
 .git-private/
 sync_private.sh
 私有仓库说明.md
-# 外部审稿记录（引用了 Risat 的邮件）
-审稿/
-研究执行计划.md
-
-# 批题后的邮件草稿（含给公司导师的问题）
-邮件草稿_批准后.md
