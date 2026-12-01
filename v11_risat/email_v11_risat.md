@@ -8,35 +8,33 @@
 
 ---
 
-## 中文稿
+## 中文稿（2026-12-01 改成普通学生的写法；之前较正式的英文版备份在 `email_final_EN_formal_backup.txt`）
 
 主题：Re: One-person thesis? Deciding between two Volvo Cars offers
 
 Risat 老师您好，
 
-谢谢您对第一版的意见。您问的几个问题——研究的是什么系统、做哪些系统层面的工作、威胁模型和安全性质是什么、基于哪些研究——帮我找到了更扎实的方向。新的说明放在附件里，这里简要介绍。
+谢谢您对第一版的详细意见。您的问题让我重新想了整个计划，现在论文的核心改成了一个系统层面的问题。修改后的 proposal 在附件里，这里简单介绍一下。
 
-**背景。** 论文来自 Volvo Cars 的题目 82429。上一届在 Integration and Release 团队的论文做了一个 ARXML 检查工具，用确定性规则检查文件，并有一个实验性的 AI 组件为每个缺陷写说明。公司希望这些报告结构化、可信，能说明缺陷为什么重要、给出修改建议，并在模型出错时平稳降级。上一届的工具是工程基础。研究问题建立在以下几类工作之上：车载网络攻击（Checkoway 等 2011；Miller 和 Valasek 2015；Serag 等 2027）、利用 CAN 错误处理的攻击（Cho 和 Shin 2016；Rogers 和 Rasmussen 2022）、SecOC 和新鲜度管理（Rosenstatter 等 2019；Xu 等 2026）、CAN 响应时间分析（Tindell 等 1995；Davis 等 2007），以及可靠的 AI 输出；完整列表见附件第 8 节。
+论文仍然基于 Volvo Cars 的题目 82429。上一届的论文做了一个工具，用固定规则检查 ARXML 文件，并有一个 AI 组件解释它发现的每个缺陷。Volvo 希望这些报告结构化、可靠，能说明缺陷为什么重要并给出修改建议。我会用上一届的工具作为工程基础。不过对于安全设置，只有知道这个设置在车辆运行时会带来什么，报告才能说清它为什么重要。研究部分就是从这里来的。
 
-ARXML 里也有车载网络的安全配置，比如 AUTOSAR SecOC（Secure Onboard Communication）的参数。报告要说清某个设置为什么重要、给出能被验证的修改建议，就得基于这个设置在车辆运行时会带来什么。所以论文沿着一条线展开：从配置，到它在网络上的运行时行为，再到工程师可以信任的检查和报告。
+我想研究的系统是车载 CAN 或 CAN FD 网络，其中安全相关的报文用 AUTOSAR SecOC 认证。为了节省空间，SecOC 只发送新鲜度计数器的最后几位，接收方自己重建完整的值。如果接收方漏收了太多帧，比如在 bus-off 恢复期间，或者在复位、睡眠后丢失了计数器，就无法再重建这个值，然后会一直丢弃真报文，直到下一条同步报文到达。所以总线上一次短暂的中断，可能变成一段长得多的时间，期间安全相关的报文用不了。我把这段时间叫作认证中断。
 
-**系统和问题。** 研究的系统是车载 CAN 或 CAN FD 网络：多个 ECU 周期性地发报文，按固定优先级仲裁，安全相关报文用 SecOC 认证。为节省 CAN 报文空间，SecOC 只发送新鲜度值的低几位，接收方靠自己的状态重建完整值。接收方漏收的帧超出这几位能弥补的范围时（比如在 bus-off 恢复期间），或者在复位、睡眠后丢失了新鲜度状态时，就无法重建完整值，会一直丢弃真报文，直到下一次同步。这样，总线上一次短暂的中断就可能变成长得多的认证中断。
+威胁模型方面，我依据的是已经发表的车载网络攻击。攻击者控制总线上的一个节点，比如经信息娱乐系统攻入的 ECU，或者接在诊断口上的设备。它没有密钥，但可以监听、注入和重放报文，并能利用 CAN 的错误处理机制，把指定的 ECU 推入 bus-off，次数有限。复位和普通故障也按同样的方式处理。
 
-**威胁模型。** 威胁模型依据已发表的车载网络攻击。攻击者控制总线上的一个节点，例如经信息娱乐系统攻入的 ECU，或者接在诊断口上的设备。攻击者没有目标报文的密钥，能监听、注入和重放报文，并能按 CAN 规则利用错误处理机制，把指定的接收方 ECU（它自己也在总线上发报文）推入 bus-off，次数有限。故障也一并处理，并区分两类干扰：接收方保留新鲜度状态的（bus-off、瞬时故障）和丢失状态的（复位、不保留内存的睡眠）。
+我关注的安全性质是真实性、新鲜度和可用性（认证中断要在给定的预算之内），另外还有报文的时效性。相关机制是 SecOC 的截短新鲜度值和 MAC、验证重试次数、新鲜度同步，以及 CAN 协议栈里的 bus-off 恢复。
 
-**性质和机制。**
-- 性质：安全性质是真实性、新鲜度和可用性（认证中断不超过预算），另外还有时效性和检查流程本身的可靠性。
-- 机制：SecOC 的截短新鲜度值和 MAC、验证重试次数和新鲜度同步，以及与之相互作用的 CAN bus-off 恢复。
+我的研究问题是：
+1. 发生这样的干扰后，一条受保护报文的认证中断最坏有多长？
+2. 在逐帧模拟网络并注入故障的情况下，这个上界是否成立，有多保守？如果有时间，我还会用两块开发板测试几个关键情况。
+3. 在公开报文集上采用量产车式的配置时，哪些报文会超出预算？加长新鲜度值或更频繁地同步，在伪造概率和总线负载上要付出多少代价？
+4. 把这个分析用来检查 Volvo 的 AI 缺陷报告时，能发现多少错误的说法，给流水线带来多少开销？
 
-**研究问题。**
-1. 接收方受到一次有限的干扰后（保留或丢失新鲜度状态），某个受保护报文的认证中断最坏有多长？
-2. 在逐帧模拟整个网络的模拟器里做故障注入，观测到的中断是否都在上界之内，上界有多保守？（时间允许的话，我还会用两块开发板在真实 CAN FD 总线上检查关键场景。）
-3. 在公开报文集上采用量产车式的统一配置时，哪些报文会超出中断预算？加长截短新鲜度值和更频繁地同步这两种对策，在可用性、伪造概率和总线负载之间怎样取舍？
-4. 用分析结果校验 AI 缺陷报告时，有多少 AI 输出会被拒绝，有多少缺陷仍能得到有效、有用的报告，给流水线带来多少开销？
+我认为这符合 MPCSC，因为论文在明确的攻击者模型下，分析一个分布式实时嵌入式系统中已部署的安全机制，并同时用安全指标和实时指标来评估。Volvo 部分再把分析做成一个检查，即使 AI 组件出错，检查也能给出正确的结果。
 
-**为什么符合 MPCSC。** 论文在明确的攻击者模型下，分析一个分布式实时嵌入式系统中已部署的安全机制，通过在故障下模拟整个网络来验证，并同时用安全指标和实时指标评估对策；再把分析落实为集成流水线中的检查，在 AI 组件出错时仍然可靠。它把最坏情况的实时分析、故障恢复和作为安全性质的可用性结合在一起。
+这项工作建立在以下研究之上：车载网络攻击和利用 CAN 错误处理的攻击（例如 Checkoway 等 2011，Cho 和 Shin 2016）、SecOC 新鲜度管理（例如 Rosenstatter 等 2019），以及 CAN 响应时间分析（Davis 等 2007）。完整列表在附件第 8 节。
 
-我也在和公司导师 Hamed Kiani Savadkoohi 讨论这个方向。请问它是否适合作为 MPCSC 的论文？如果有需要调整的地方，我很愿意修改。
+我也在和公司导师 Hamed Kiani Savadkoohi 讨论这个方向。请问它是否适合作为 MPCSC 的论文？如果有不合适的地方，我很愿意修改。
 
 此致
 敬礼
@@ -51,29 +49,27 @@ Subject: Re: One-person thesis? Deciding between two Volvo Cars offers
 
 Dear Risat,
 
-Thank you for your feedback on my first proposal. Your questions about the system, the system-level work, the threat model and the research I build on helped me find a much more solid direction. The new description is attached, and here is a short summary.
+Thank you for your detailed feedback on my first proposal. Your questions helped me rethink the plan, and I have moved the core of the thesis to a system-level question. The revised proposal is attached, and here is a short summary.
 
-Background. The thesis originates from Volvo Cars topic 82429. A previous thesis in the Integration and Release team built a toolkit that checks ARXML files with deterministic rules, with an experimental AI component that explains each defect. The company wants these reports to be structured and trustworthy, to explain why each defect matters, to propose corrective actions, and to degrade gracefully when the model fails. The previous thesis gives me the engineering base. The research questions build on work on in-vehicle network attacks (Checkoway et al. 2011; Miller and Valasek 2015; Serag et al. 2027), attacks through CAN error handling (Cho and Shin 2016; Rogers and Rasmussen 2022), SecOC and freshness management (Rosenstatter et al. 2019; Xu et al. 2026), CAN response-time analysis (Tindell et al. 1995; Davis et al. 2007) and dependable AI output; the full list is in Section 8 of the attachment.
+The thesis is still based on Volvo Cars topic 82429. A previous thesis built a toolkit that checks ARXML files with fixed rules, and an AI component explains each defect it finds. Volvo wants these reports to be structured and reliable, to explain why a defect matters and to suggest a fix. I will use the previous toolkit as the engineering base. For security settings, however, a report can only explain why a setting matters if we know what the setting does when the car is running. That is where the research part comes from.
 
-ARXML also holds the security configuration of the in-vehicle network, such as the parameters of AUTOSAR Secure Onboard Communication (SecOC). A report can only explain why such a setting matters, and propose a change that can be verified, if it is based on what the setting does when the vehicle runs. The thesis therefore follows one thread: from the configuration, to its run-time behaviour on the network, to a check and a report that engineers can trust.
+The system I want to study is an in-vehicle CAN or CAN FD network where safety-relevant messages are authenticated with AUTOSAR SecOC. To save space, SecOC only sends the last few bits of the freshness counter, and the receiver rebuilds the full value itself. If a receiver misses too many frames, for example while it recovers from bus-off, or loses its counter after a reset or sleep, it can no longer rebuild the value. It then drops authentic messages until the next synchronisation message arrives. So a short disruption on the bus can turn into a much longer period in which a safety-relevant message is unavailable. I call this an authentication outage.
 
-System and problem. The system is an in-vehicle CAN or CAN FD network of ECUs with periodic messages and fixed-priority arbitration, in which safety-relevant messages are authenticated with SecOC. To save space on CAN, SecOC sends only a few low-order bits of the freshness value, and the receiver rebuilds the full value from its own state. When a receiver misses more frames than these bits can bridge, for example during bus-off recovery, or loses its freshness state after a reset or sleep, it can no longer rebuild the full value and rejects authentic frames until the next synchronisation. A short disruption on the bus can thus turn into a much longer authentication outage.
+For the threat model, I follow the attacks that have been published on in-vehicle networks. The attacker controls one node on the bus, for example an ECU compromised through the infotainment system or a device on the diagnostic port. It does not have the keys, but it can listen to, inject and replay frames, and it can use CAN's error handling to push a chosen ECU into bus-off a limited number of times. Resets and normal faults are handled in the same way.
 
-Threat model. The threat model follows published attacks on in-vehicle networks. The attacker controls one node on the bus, for example an ECU compromised through the infotainment system or a device on the diagnostic port. The attacker holds no key for the targeted messages, can observe, inject and replay frames, and can use CAN's error handling to drive a chosen receiver ECU, which also transmits on the bus, into bus-off up to a bounded number of times. Faults are treated together with attacks, distinguishing disruptions after which the receiver keeps its freshness state (bus-off, transient faults) from those after which it loses it (reset, sleep without retained memory).
+The security properties I look at are authenticity, freshness and availability (the outage should stay within a given budget), together with the timeliness of the messages. The mechanisms are SecOC's truncated freshness value and MAC, the number of verification attempts, freshness synchronisation, and bus-off recovery in the CAN stack.
 
-Properties and mechanisms.
-- Properties: authenticity, freshness and availability (the outage stays within a budget) as security properties, together with timeliness and the dependability of the check itself.
-- Mechanisms: SecOC's truncated freshness value and MAC, the number of verification attempts and freshness synchronisation, together with CAN bus-off recovery.
+My research questions are:
+1. What is the worst-case authentication outage of a secured message after such a disruption?
+2. Does this bound hold in a frame-level simulation of the network with fault injection, and how pessimistic is it? If there is time, I would also test some key cases on two boards.
+3. With a production-style configuration on a public message set, which messages exceed their budget, and what do a longer freshness value or more frequent synchronisation cost in forgery probability and bus load?
+4. When the analysis is used to check the AI defect reports at Volvo, how many wrong claims does it catch, and how much does this cost in the pipeline?
 
-Research questions.
-1. What is the worst-case authentication outage of a secured message after a bounded disruption of the receiver, with or without loss of freshness state?
-2. Do outages observed under fault injection in a frame-level simulation of the network stay within the bound, and how pessimistic is it? (If time allows, I will also check key scenarios on two boards on a real CAN FD bus.)
-3. On a public message set with a uniform production-style configuration, which messages exceed their outage budget, and how do a longer truncated freshness value and more frequent synchronisation trade availability against forgery probability and bus load?
-4. When the AI defect reports are validated against the analysis, how much of the AI output is rejected, how many defects still receive a valid and useful report, and at what cost to the pipeline?
+I think this fits MPCSC because the thesis analyses a deployed security mechanism in a distributed real-time embedded system under a clear attacker model, and evaluates it with both security and real-time metrics. The Volvo part then turns the analysis into a check that still gives the right result when the AI component fails.
 
-Why I think it fits MPCSC. The thesis analyses a deployed security mechanism in a distributed real-time embedded system under an explicit attacker model, validates the analysis by simulating the network under faults, and evaluates countermeasures with security and real-time metrics. It then turns the analysis into a check in the integration pipeline that stays dependable when its AI component fails. It brings worst-case real-time analysis and fault recovery together with availability as a security property.
+The work builds on research on attacks on in-vehicle networks and through CAN error handling (for example Checkoway et al. 2011 and Cho and Shin 2016), on SecOC freshness management (for example Rosenstatter et al. 2019), and on CAN response-time analysis (Davis et al. 2007). The full list is in Section 8 of the attachment.
 
-I am also discussing this direction with my company supervisor, Hamed Kiani Savadkoohi. Could you let me know whether it works as an MPCSC thesis? I am happy to adjust anything that does not fit.
+I am also discussing this direction with my company supervisor, Hamed Kiani Savadkoohi. Could you let me know if this works as an MPCSC thesis? I am happy to change anything that does not fit.
 
 Best regards,
 Yunfan
