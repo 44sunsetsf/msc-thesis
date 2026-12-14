@@ -22,3 +22,6 @@ planning_report/
 .git-private/
 sync_private.sh
 私有仓库说明.md
+# Chrome 的默认下载目录就是本仓库根目录：根目录下的 PDF 和 Word 文件一律不进仓库（2026-12-14，已两次误下载到这里）
+/*.pdf
+/*.docx
